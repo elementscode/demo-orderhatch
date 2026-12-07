@@ -1,4 +1,4 @@
-import { test, assert, equal, sql, ValidationError } from "@elements/app";
+import { test, assert, equal, ValidationError, db } from "@elements/app";
 import { seedFixture } from "#app/shared/testing/fixtures";
 import { checkDetails, createOrder, priceCart, recordPayment } from "#app/shared/services/checkout";
 
@@ -41,12 +41,12 @@ test("checkout", () => {
   });
 
   test("refuses an item sold out today", async () => {
-    sql(`update menuItems set soldOutUntil = now() + interval '1 hour' where id = ${f.horchataId}`);
+    db.query`update menuItems set soldOutUntil = now() + interval '1 hour' where id = ${f.horchataId}`;
     await rejects(() => priceCart([{ itemId: f.horchataId, quantity: 1, optionIds: [] }]), "sold out");
   });
 
   test("an item sold out yesterday is back", () => {
-    sql(`update menuItems set soldOutUntil = now() - interval '1 minute' where id = ${f.horchataId}`);
+    db.query`update menuItems set soldOutUntil = now() - interval '1 minute' where id = ${f.horchataId}`;
     equal(priceCart([{ itemId: f.horchataId, quantity: 1, optionIds: [] }]).subtotalCents, 400);
   });
 
@@ -60,15 +60,15 @@ test("checkout", () => {
     let cart = priceCart([{ itemId: f.horchataId, quantity: 1, optionIds: [] }]);
     let orderId = createOrder(form, cart, null);
 
-    equal(sql<{ status: string }>(`select status from orders where id = ${orderId}`).firstOrThrow().status, "pending");
+    equal(db.query<{ status: string }>`select status from orders where id = ${orderId}`.firstOrThrow().status, "pending");
 
     recordPayment(orderId, `cs_test_${orderId}`, cart.totalCents, "usd");
     recordPayment(orderId, `cs_test_${orderId}`, cart.totalCents, "usd");
 
-    let order = sql<{ status: string; paid: boolean }>(`select status, paidAt is not null as paid from orders where id = ${orderId}`).firstOrThrow();
+    let order = db.query<{ status: string; paid: boolean }>`select status, paidAt is not null as paid from orders where id = ${orderId}`.firstOrThrow();
     equal(order.status, "new");
     assert(order.paid);
-    equal(sql<{ n: number }>(`select count(*)::int as n from payments where orderId = ${orderId}`).firstOrThrow().n, 1);
-    equal(sql<{ n: number }>(`select count(*)::int as n from elements.jobs where fields->>'orderId' = ${orderId}`).firstOrThrow().n, 1);
+    equal(db.query<{ n: number }>`select count(*)::int as n from payments where orderId = ${orderId}`.firstOrThrow().n, 1);
+    equal(db.query<{ n: number }>`select count(*)::int as n from elements.jobs where fields->>'orderId' = ${orderId}`.firstOrThrow().n, 1);
   });
 });

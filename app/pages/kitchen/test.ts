@@ -1,4 +1,4 @@
-import { test, assert, equal, sql, AuthError, ForbiddenError } from "@elements/app";
+import { test, assert, equal, AuthError, ForbiddenError, db } from "@elements/app";
 import { seedFixture, loginAs } from "#app/shared/testing/fixtures";
 import { createOrder, recordPayment, priceCart } from "#app/shared/services/checkout";
 import { tickets } from "#app/shared/services/tickets";
@@ -38,7 +38,7 @@ test("kitchen", () => {
     let ticket = board.get(paidId)!;
     board.update({ ...ticket, status: "preparing" });
 
-    equal(sql<{ status: string }>(`select status from orders where id = ${paidId}`).firstOrThrow().status, "preparing");
+    equal(db.query<{ status: string }>`select status from orders where id = ${paidId}`.firstOrThrow().status, "preparing");
   });
 
   test("signed-out visitors can't move tickets", async () => {

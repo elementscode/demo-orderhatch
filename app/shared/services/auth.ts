@@ -1,4 +1,4 @@
-import { sql, session, redirect, AuthError, ForbiddenError } from "@elements/app";
+import { session, redirect, AuthError, ForbiddenError, db } from "@elements/app";
 
 export type Role = "staff" | "owner";
 
@@ -22,11 +22,11 @@ export function signin(email: string, password: string): string {
     throw new AuthError("Enter your email and password.");
   }
 
-  let user = sql<User>(`
+  let user = db.query<User>`
     select id, name, email, role from users
      where email = ${address}
        and passwordHash = crypt(${password}, passwordHash)
-  `).first();
+  `.first();
 
   if (!user) {
     throw new AuthError("That email and password don't match an account.");
@@ -49,9 +49,9 @@ export function signout() {
 export function currentUser(): User {
   session.isLoggedInOrThrow();
 
-  let user = sql<User>(`
+  let user = db.query<User>`
     select id, name, email, role from users where id = ${session.getOrThrow("userId")}
-  `).first();
+  `.first();
 
   if (!user) {
     throw new AuthError();

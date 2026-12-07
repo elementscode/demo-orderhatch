@@ -1,4 +1,4 @@
-import { test, assert, sql } from "@elements/app";
+import { test, assert, db } from "@elements/app";
 import { seedFixture } from "#app/shared/testing/fixtures";
 import { createOrder, recordPayment, priceCart } from "#app/shared/services/checkout";
 import { tickets } from "#app/shared/services/tickets";
@@ -14,7 +14,7 @@ test("admin", () => {
 
     recordPayment(today, `cs_${today}`, 438, "usd");
     recordPayment(yesterday, `cs_${yesterday}`, 438, "usd");
-    sql(`update orders set createdAt = now() - interval '2 days' where id = ${yesterday}`);
+    db.query`update orders set createdAt = now() - interval '2 days' where id = ${yesterday}`;
 
     let ids = tickets.view().map((t) => t.id);
 

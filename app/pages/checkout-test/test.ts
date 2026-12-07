@@ -1,4 +1,4 @@
-import { test, assert, equal, sql, NotFoundError, Request, Response } from "@elements/app";
+import { test, assert, equal, NotFoundError, Request, Response, db } from "@elements/app";
 import { seedFixture } from "#app/shared/testing/fixtures";
 import { placeOrder, resumePayment } from "#app/shared/services/checkout";
 import { testCheckout } from "#app/shared/stripe";
@@ -27,22 +27,22 @@ test("checkout-test", () => {
     assert(match, `got ${url}`);
 
     let orderId = match![1];
-    let pending = sql<{ status: string; totalCents: number }>(`select status, totalCents from orders where id = ${orderId}`).firstOrThrow();
+    let pending = db.query<{ status: string; totalCents: number }>`select status, totalCents from orders where id = ${orderId}`.firstOrThrow();
     equal(pending.status, "pending");
     equal(await resumePayment(orderId), url);
 
     payTestOrder(orderId);
 
-    let order = sql<{ status: string; paid: boolean }>(`select status, paidAt is not null as paid from orders where id = ${orderId}`).firstOrThrow();
+    let order = db.query<{ status: string; paid: boolean }>`select status, paidAt is not null as paid from orders where id = ${orderId}`.firstOrThrow();
     equal(order.status, "new");
     assert(order.paid);
 
-    let payment = sql<{ stripeSessionId: string; amountTotal: number }>(`select stripeSessionId, amountTotal from payments where orderId = ${orderId}`).all();
+    let payment = db.query<{ stripeSessionId: string; amountTotal: number }>`select stripeSessionId, amountTotal from payments where orderId = ${orderId}`.all();
     equal(payment.length, 1);
     equal(payment[0].stripeSessionId, `test_${orderId}`);
     equal(payment[0].amountTotal, pending.totalCents);
 
-    let jobs = sql<{ n: number }>(`select count(*)::int as n from elements.jobs where fields->>'orderId' = ${orderId}`).firstOrThrow();
+    let jobs = db.query<{ n: number }>`select count(*)::int as n from elements.jobs where fields->>'orderId' = ${orderId}`.firstOrThrow();
     equal(jobs.n, 1);
 
     let threw: unknown;

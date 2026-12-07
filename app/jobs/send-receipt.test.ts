@@ -1,4 +1,4 @@
-import { test, assert, equal, sql, Email } from "@elements/app";
+import { test, assert, equal, Email, db } from "@elements/app";
 import ReceiptEmail from "#app/emails/receipt";
 import { seedFixture } from "#app/shared/testing/fixtures";
 import { createOrder, priceCart } from "#app/shared/services/checkout";
@@ -10,7 +10,7 @@ test("send-receipt", () => {
   test("the receipt lists the order, its options and the total", () => {
     let form = { name: "Ada Lovelace", phone: "3235550100", email: "ada@example.com", pickup: "asap", lines: [] };
     let id = createOrder(form, priceCart([{ itemId: f.tacosId, quantity: 2, optionIds: [f.asadaId, f.guacId] }]), null);
-    let ticket = sql<Ticket>(`select *, ticketItems(id) as items from orders where id = ${id}`).firstOrThrow();
+    let ticket = db.query<Ticket>`select *, ticketItems(id) as items from orders where id = ${id}`.firstOrThrow();
     let receipt = new Email({ to: ticket.email, subject: "receipt", body: new ReceiptEmail({ ticket }) });
 
     equal(receipt.to, ["ada@example.com"]);

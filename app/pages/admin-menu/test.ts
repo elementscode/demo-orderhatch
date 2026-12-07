@@ -1,4 +1,4 @@
-import { test, assert, equal, sql, ForbiddenError } from "@elements/app";
+import { test, assert, equal, ForbiddenError, db } from "@elements/app";
 import { seedFixture, loginAs } from "#app/shared/testing/fixtures";
 import { menuItems } from "#app/shared/services/menu";
 
@@ -24,9 +24,9 @@ test("admin-menu", () => {
 
     menu.update({ ...item, priceCents: 500, hidden: false });
 
-    let row = sql<{ priceCents: number; hidden: boolean; optionGroupIds: string[] }>(`
+    let row = db.query<{ priceCents: number; hidden: boolean; optionGroupIds: string[] }>`
       select priceCents, hidden, optionGroupIds from menuItems where id = ${item.id}
-    `).firstOrThrow();
+    `.firstOrThrow();
     equal(row.priceCents, 500);
     equal(row.hidden, false);
     equal(row.optionGroupIds, [f.addOnsId]);

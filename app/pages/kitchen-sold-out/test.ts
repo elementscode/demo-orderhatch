@@ -1,4 +1,4 @@
-import { test, assert, equal, sql } from "@elements/app";
+import { test, assert, equal, db } from "@elements/app";
 import { seedFixture, loginAs } from "#app/shared/testing/fixtures";
 import { menuItems } from "#app/shared/services/menu";
 import { isSoldOut } from "#app/shared/menu";
@@ -13,7 +13,7 @@ test("kitchen-sold-out", () => {
 
     menu.update({ ...item, soldOutUntil: new Date() });
 
-    let row = sql<{ soldOutUntil: Date }>(`select soldOutUntil from menuItems where id = ${f.tacosId}`).firstOrThrow();
+    let row = db.query<{ soldOutUntil: Date }>`select soldOutUntil from menuItems where id = ${f.tacosId}`.firstOrThrow();
     let until = new Date(row.soldOutUntil).getTime();
 
     assert(until > Date.now(), "sold out should still be in effect");
@@ -28,7 +28,7 @@ test("kitchen-sold-out", () => {
 
     menu.update({ ...item, name: "Free Tacos", priceCents: 0, soldOutUntil: null });
 
-    let row = sql<{ name: string; priceCents: number }>(`select name, priceCents from menuItems where id = ${f.tacosId}`).firstOrThrow();
+    let row = db.query<{ name: string; priceCents: number }>`select name, priceCents from menuItems where id = ${f.tacosId}`.firstOrThrow();
     equal(row.name, "Street Tacos");
     equal(row.priceCents, 1050);
   });

@@ -1,5 +1,5 @@
 import "./style.css";
-import { sql, ValidationError } from "@elements/app";
+import { ValidationError, db } from "@elements/app";
 import favicon from "#app/shared/assets/favicons/favicon.svg";
 import { Layout } from "#app/shared/templates/layout";
 import { requireOwner } from "#app/shared/services/auth";
@@ -23,11 +23,11 @@ const NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday",
 
 /** Monday first, the way a posted sign reads. */
 export function loadHours(): Day[] {
-  return sql<Day>(`
+  return db.query<Day>`
     select id, weekday, to_char(opensAt, 'HH24:MI') as opensAt, to_char(closesAt, 'HH24:MI') as closesAt, closed
       from hours
      order by (weekday + 6) % 7
-  `).all();
+  `.all();
 }
 
 /** @rpc */
@@ -41,10 +41,10 @@ export function saveHours(days: Day[]): Day[] {
   }
 
   for (let day of days) {
-    sql(`
+    db.query`
       update hours set opensAt = ${day.opensAt}::time, closesAt = ${day.closesAt}::time, closed = ${day.closed}
        where weekday = ${day.weekday}
-    `);
+    `;
   }
 
   return loadHours();

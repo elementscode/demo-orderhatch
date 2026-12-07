@@ -1,18 +1,18 @@
-import { LiveTable, sql, ValidationError } from "@elements/app";
+import { LiveTable, sql, ValidationError, db } from "@elements/app";
 import config from "#config";
 import { requireOwner, requireStaff } from "#app/shared/services/auth";
 import { Category, MenuItem, OptionGroup } from "#app/shared/menu";
 
 function columns() {
-  return sql.raw(`
+  return sql`
     m.id, m.categoryId, m.name, m.description, m.priceCents, m.photo,
     m.optionGroupIds, m.hidden, m.soldOutUntil, m.position, m.createdAt
-  `);
+  `;
 }
 
 /** The end of today's business day, when a sold-out item comes back. */
 function endOfDay() {
-  return sql.raw(`(date_trunc('day', now() at time zone ${config.restaurant.timeZone}) + interval '1 day') at time zone ${config.restaurant.timeZone}`);
+  return sql`(date_trunc('day', now() at time zone ${config.restaurant.timeZone}) + interval '1 day') at time zone ${config.restaurant.timeZone}`;
 }
 
 function check(item: Partial<MenuItem>) {
@@ -31,34 +31,34 @@ function check(item: Partial<MenuItem>) {
  * ends.
  */
 export let menuItems: LiveTable<MenuItem> = new LiveTable<MenuItem>({
-  select: () => sql<MenuItem>(`select ${columns()} from menuItems m`),
+  select: () => sql`select ${columns()} from menuItems m`,
 
   insert: (item) => {
     requireOwner();
     check(item);
 
-    return sql<MenuItem>(`
+    return db.query<MenuItem>`
       insert into menuItems as m (id, categoryId, name, description, priceCents, photo, optionGroupIds, hidden, position)
            values (${item.id}, ${item.categoryId}, ${item.name!.trim()}, ${item.description ?? ""}, ${item.priceCents},
                    ${item.photo ?? ""}, ${JSON.stringify(item.optionGroupIds ?? [])}::jsonb, ${item.hidden ?? false}, ${item.position ?? 0})
       returning ${columns()}
-    `).firstOrThrow();
+    `.firstOrThrow();
   },
 
   update: (item) => {
     let user = requireStaff();
-    let soldOut = item.soldOutUntil ? endOfDay() : sql.raw(`null`);
+    let soldOut = item.soldOutUntil ? endOfDay() : sql`null`;
 
     if (user.role !== "owner") {
-      return sql<MenuItem>(`
+      return db.query<MenuItem>`
         update menuItems m set soldOutUntil = ${soldOut} where m.id = ${item.id}
         returning ${columns()}
-      `).firstOrThrow();
+      `.firstOrThrow();
     }
 
     check(item);
 
-    return sql<MenuItem>(`
+    return db.query<MenuItem>`
       update menuItems m set
         categoryId = ${item.categoryId},
         name = ${item.name.trim()},
@@ -71,26 +71,26 @@ export let menuItems: LiveTable<MenuItem> = new LiveTable<MenuItem>({
         soldOutUntil = ${soldOut}
       where m.id = ${item.id}
       returning ${columns()}
-    `).firstOrThrow();
+    `.firstOrThrow();
   },
 
   delete: (item) => {
     requireOwner();
-    sql(`delete from menuItems where id = ${item.id}`);
+    db.query`delete from menuItems where id = ${item.id}`;
   },
 });
 
 export function loadCategories(): Category[] {
-  return sql<Category>(`select id, name, blurb, position from categories order by position, name`).all();
+  return db.query<Category>`select id, name, blurb, position from categories order by position, name`.all();
 }
 
 export function loadOptionGroups(): OptionGroup[] {
-  return sql<OptionGroup>(`
+  return db.query<OptionGroup>`
     select g.id, g.name, g.kind, g.required,
            coalesce((select json_agg(json_build_object('id', o.id, 'name', o.name, 'priceCents', o.priceCents) order by o.position)
                        from options o where o.groupId = g.id), '[]') as options
       from optionGroups g
      order by g.position
-  `).all();
+  `.all();
 }
 

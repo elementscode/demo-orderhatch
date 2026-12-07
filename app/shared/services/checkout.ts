@@ -1,5 +1,5 @@
 import type Stripe from "stripe";
-import { AppError, FieldErrors, getAppUrl, sql, tx, ValidationError } from "@elements/app";
+import { AppError, FieldErrors, getAppUrl, ValidationError, db } from "@elements/app";
 import { SendReceiptJob } from "#app/jobs/send-receipt";
 import { taxFor } from "#app/shared/format";
 import { isSoldOut, MenuItem } from "#app/shared/menu";
@@ -52,11 +52,11 @@ export function priceCart(lines: CartLine[], now: Date = new Date()): PricedCart
 
   let groups = loadOptionGroups();
   let ids = lines.map((l) => l.itemId);
-  let items = sql<MenuItem>(`
+  let items = db.query<MenuItem>`
     select id, categoryId, name, description, priceCents, photo, optionGroupIds, hidden, soldOutUntil, position, createdAt
       from menuItems
      where id = any (${ids}::uuid[])
-  `).all();
+  `.all();
 
   let priced: PricedLine[] = lines.map((line) => {
     let item = items.find((i) => i.id === line.itemId);
@@ -153,20 +153,20 @@ export function checkDetails(form: OrderForm, now: Date = new Date()): Date | nu
 
 /** Records the order as pending, unpaid, and returns its id. */
 export function createOrder(form: OrderForm, cart: PricedCart, pickupAt: Date | null): string {
-  return tx(() => {
-    let order = sql<{ id: string }>(`
+  return db.tx(() => {
+    let order = db.query<{ id: string }>`
       insert into orders (customerName, phone, email, pickupAt, subtotalCents, taxCents, totalCents)
            values (${form.name.trim()}, ${form.phone.trim()}, ${form.email.trim().toLowerCase()}, ${pickupAt},
                    ${cart.subtotalCents}, ${cart.taxCents}, ${cart.totalCents})
       returning id
-    `).firstOrThrow();
+    `.firstOrThrow();
 
     cart.lines.forEach((line, i) => {
-      sql(`
+      db.query`
         insert into orderLines (orderId, menuItemId, name, quantity, unitCents, choices, position)
              values (${order.id}, ${line.menuItemId}, ${line.name}, ${line.quantity}, ${line.unitCents},
                      ${JSON.stringify(line.choices)}::jsonb, ${i})
-      `);
+      `;
     });
 
     return order.id;
@@ -194,9 +194,9 @@ export async function placeOrder(form: OrderForm): Promise<string> {
  * @rpc
  */
 export async function resumePayment(orderId: string): Promise<string> {
-  let order = sql<{ id: string }>(`
+  let order = db.query<{ id: string }>`
     select id from orders where id = ${orderId} and status = 'pending'
-  `).first();
+  `.first();
 
   if (!order) {
     throw new AppError("This order is already paid.");
@@ -219,22 +219,22 @@ export interface CheckoutOrder {
 
 /** A pending order and its lines, priced as they were when it was placed. */
 export function loadPendingOrder(orderId: string): CheckoutOrder | undefined {
-  let order = sql<Omit<CheckoutOrder, "lines">>(`
+  let order = db.query<Omit<CheckoutOrder, "lines">>`
     select id, number, customerName, email, pickupAt, subtotalCents, taxCents, totalCents
       from orders
      where id = ${orderId} and status = 'pending'
-  `).first();
+  `.first();
 
   if (!order) {
     return undefined;
   }
 
-  let lines = sql<PricedLine>(`
+  let lines = db.query<PricedLine>`
     select menuItemId, name, quantity, unitCents, choices
       from orderLines
      where orderId = ${orderId}
      order by position
-  `).all();
+  `.all();
 
   return { ...order, lines };
 }
@@ -313,18 +313,18 @@ export async function fulfillCheckout(sessionId: string): Promise<string | null>
  * order to the board and queues the receipt; later calls do nothing.
  */
 export function recordPayment(orderId: string, sessionId: string, amountTotal: number, currency: string) {
-  tx(() => {
-    sql(`
+  db.tx(() => {
+    db.query`
       insert into payments (stripeSessionId, orderId, amountTotal, currency)
            values (${sessionId}, ${orderId}, ${amountTotal}, ${currency})
       on conflict (stripeSessionId) do nothing
-    `);
+    `;
 
-    let paid = sql(`
+    let paid = db.query`
       update orders set status = 'new', paidAt = now(), statusAt = now()
        where id = ${orderId} and status = 'pending'
       returning id
-    `).first();
+    `.first();
 
     if (paid) {
       new SendReceiptJob({ orderId }).schedule();

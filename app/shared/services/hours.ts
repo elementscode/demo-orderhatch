@@ -1,4 +1,4 @@
-import { sql } from "@elements/app";
+import { db } from "@elements/app";
 import config from "#config";
 import { clock } from "#app/shared/format";
 
@@ -28,13 +28,13 @@ const MINUTE = 60_000;
 function todayHours(): TodayHours | undefined {
   let tz = config.restaurant.timeZone;
 
-  return sql<TodayHours>(`
+  return db.query<TodayHours>`
     select (date_trunc('day', now() at time zone ${tz}) + h.opensAt) at time zone ${tz} as opensAt,
            (date_trunc('day', now() at time zone ${tz}) + h.closesAt) at time zone ${tz} as closesAt,
            h.closed
       from hours h
      where h.weekday = extract(dow from now() at time zone ${tz})
-  `).first();
+  `.first();
 }
 
 export function todaySchedule(now: Date = new Date()): Schedule {
