@@ -1,12 +1,10 @@
 ![Online ordering with a kitchen display, built by Claude Code on Elements: the menu with photos and prices for street tacos, fish tacos, shrimp tacos and a taco sampler, beside a cart with options, quantities and a total.](https://elements.dev/demos/01a0f44c-eff4-72bd-8850-b62e0d56b6cd/poster?v=2cdefae254ce)
 
-# Online ordering with a kitchen display, built by Claude Code on Elements
+# Build your own online ordering system
 
-> Orderhatch is a full-stack app built with Claude Code on Elements.
+This repo is an finished online ordering system, built by Claude Code on Elements. One command runs your own copy. Use the app as it is, or ask Claude Code for the changes you want.
 
-A photo menu, card checkout and a live order status page, plus a kitchen board with ticket timers and sold-out toggles.
-
-Use this demo as inspiration, or as the starting point for your own app. Your agent creates a new app with this one as the scaffold, and you prompt it to add whatever features you want. The [demo page](https://elements.dev/demos/01a0f44c-eff4-72bd-8850-b62e0d56b6cd) has the prompt that built this app.
+A photo menu, card checkout and a live order status page, plus a kitchen board with ticket timers and sold-out toggles. The [demo page](https://elements.dev/demos/01a0f44c-eff4-72bd-8850-b62e0d56b6cd) has the prompt that built this app. The source is MIT licensed.
 
 ## Run it on your machine
 
